@@ -1,0 +1,41 @@
+{
+  "name": "promptshot",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n web,api \"npm run dev --prefix apps/web\" \"npm run dev --prefix apps/api\"",
+    "build": "npm run build --prefix apps/api && npm run build --prefix apps/web",
+    "typecheck": "npm run typecheck --prefix apps/api && npm run typecheck --prefix apps/web",
+    "start": "concurrently -k -n web,api \"npm run start --prefix apps/web\" \"npm run start --prefix apps/api\""
+  },
+  "devDependencies": {
+    "concurrently": "10.1.0",
+    "npm": "12.2.3",
+    "typescript": "6.0.3",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@nestjs/cli": "12.0.15",
+    "@types/better-sqlite3": "9.6.0"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/typeorm": "12.0.3",
+    "typeorm": "1.1.4",
+    "better-sqlite3": "13.2.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "class-validator": "0.15.1",
+    "class-transformer": "0.5.1"
+  },
+  "packageManager": "npm@12.2.3"
+}

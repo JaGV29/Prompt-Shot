@@ -1,0 +1,9 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101319; color: #edf0f6; }
+body { margin: 0; } main { max-width: 900px; margin: 0 auto; padding: 100px 24px; }
+.eyebrow { color: #b7a0ff; letter-spacing: .16em; font-size: 12px; font-weight: 700; }
+h1 { font-size: clamp(48px, 9vw, 80px); margin: 16px 0; letter-spacing: -.06em; } h1 span { color: #a68bfa; }
+.intro { font-size: 20px; color: #aeb6c6; line-height: 1.6; }
+section { margin-top: 48px; padding: 28px; border: 1px solid #303645; border-radius: 18px; background: #191e28; }
+h2 { margin-top: 0; font-size: 20px; } section p { color: #aeb6c6; line-height: 1.7; }
+.status { display: inline-block; margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: #27243b; color: #d0c1ff; font-size: 14px; }
