@@ -7,5 +7,6 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit"
-  }
+  },
+  "type": "module"
 }

@@ -9,7 +9,10 @@
     "dev": "concurrently -k -n web,api \"npm run dev --prefix apps/web\" \"npm run dev --prefix apps/api\"",
     "build": "npm run build --prefix apps/api && npm run build --prefix apps/web",
     "typecheck": "npm run typecheck --prefix apps/api && npm run typecheck --prefix apps/web",
-    "start": "concurrently -k -n web,api \"npm run start --prefix apps/web\" \"npm run start --prefix apps/api\""
+    "start": "concurrently -k -n web,api \"npm run start --prefix apps/web\" \"npm run start --prefix apps/api\"",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "npm run build --prefix apps/api && node --test apps/api/test/*.test.mjs",
+    "test:web": "node --test apps/web/test/*.test.mjs"
   },
   "devDependencies": {
     "concurrently": "10.1.0",

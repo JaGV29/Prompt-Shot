@@ -7,3 +7,4 @@ dist/
 *.tsbuildinfo
 data/*.sqlite*
 !data/.gitkeep
+work/

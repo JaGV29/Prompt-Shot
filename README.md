@@ -1,6 +1,6 @@
 # PromptShot
 
-Herramienta personal de prompts de Stable Diffusion. Esta primera etapa prepara el entorno; los prompts y plantillas se implementarán después.
+Herramienta personal de prompts de Stable Diffusion. Incluye gestión de tipos de placeholder: crear, listar, renombrar y eliminar categorías. También permite crear, editar, filtrar y eliminar fragmentos de prompt asociados a un tipo. Incluye escenas para guardar el prompt general con sus etiquetas. El procesador permite combinar escenas y fragmentos mediante etiquetas.
 
 ## Requisitos y desarrollo
 
@@ -31,6 +31,32 @@ Las variables opcionales están en los archivos .env.example. Para personalizarl
 .\npm.cmd start
 ```
 
-GET /api/health comprueba la conexión real con SQLite. No hay tablas de prompts ni plantillas todavía. El esquema se añadirá mediante migraciones; no se activa sincronización automática.
+GET /api/health comprueba la conexión real con SQLite. Las migraciones de placeholder_types, prompt_fragments y scenes se aplican automáticamente al arrancar la API, sin activar sincronización automática. Los tipos tienen un UUID estable y un nombre único de 1 a 80 caracteres; se recortan los espacios exteriores y se comparan nombres sin distinguir mayúsculas.
+
+API de tipos: GET y POST /api/placeholder-types; PATCH y DELETE /api/placeholder-types/:id. POST y PATCH reciben { "name": "style" }. DELETE devuelve 204.
+
+Cada fragmento tiene un tipo obligatorio, un nombre de 1 a 120 caracteres y un contenido no vacío de hasta 20.000 caracteres. El contenido se conserva tal como se envía, incluidos espacios exteriores, saltos de línea, comas y sintaxis de Stable Diffusion. El nombre es único dentro de su tipo, sin distinguir mayúsculas; puede repetirse en otros tipos. Al editar se puede cambiar cualquiera de los tres campos. Los tipos con fragmentos no se pueden eliminar hasta mover o eliminar sus fragmentos. Renombrar un tipo conserva sus asociaciones.
+
+API de fragmentos: GET /api/prompt-fragments (opcional: ?typeId=UUID), POST /api/prompt-fragments, PUT /api/prompt-fragments/:id y DELETE /api/prompt-fragments/:id. POST y PUT reciben { "typeId": "UUID", "name": "Zelda", "content": "zelda,the legend of zelda: tears of the kingdom" }; PUT reemplaza los tres campos. DELETE devuelve 204.
+
+Abre /fragments o elige Fragmentos de prompt en el menú.
+
+Las escenas se gestionan en /scenes desde la opción Escenas del menú. Cada una tiene un nombre único de 1 a 120 caracteres y un prompt de texto libre no vacío de hasta 20.000 caracteres. El prompt se guarda exactamente como se envía, sin validar ni sustituir etiquetas y sin requerir tipos o fragmentos existentes. Se pueden crear, listar, editar y eliminar con confirmación.
+
+API de escenas: GET y POST /api/scenes; PUT y DELETE /api/scenes/:id. POST y PUT reciben { "name": "Retrato en el bosque", "prompt": "{{style}}, {{character}}, forest, {{expression}}" }; PUT reemplaza ambos campos. DELETE devuelve 204.
+
+Ejecuta .\npm.cmd test para verificar los tres módulos, sus relaciones, la actualización de una base existente mediante migraciones y la persistencia después de reiniciar. Las pruebas usan bases SQLite temporales independientes de tus datos.
 
 La aplicación es para una red local de confianza y todavía no incluye autenticación.
+
+## Procesador de prompts
+
+Abre /processor desde el menú. La primera columna busca escenas por nombre; al elegir una, su prompt se copia al editor temporal de la segunda columna. Editar aquí nunca modifica la escena guardada. La tercera columna detecta etiquetas completas como {{style}} o {{character}} en tiempo real. Las etiquetas repetidas comparten una selección y se muestran con su número de apariciones; los nombres se comparan sin distinguir mayúsculas y recortando espacios exteriores.
+
+Al pulsar un tipo se abre un modal con buscador de fragmentos de ese tipo. Los resultados muestran solo nombres; selecciona uno para ver su contenido. Puedes ajustar temporalmente ese contenido, aplicar la selección, dejarla vacía o cancelar sin cambios. El texto guardado del fragmento no se modifica.
+
+Procesar plantilla sustituye cada etiqueta por el contenido seleccionado, o por EMPTY si no hay selección, el contenido está vacío o el tipo no está registrado. Las sustituciones se realizan una sola vez: las etiquetas dentro del contenido de un fragmento se conservan como texto literal. El texto y formato fuera de las etiquetas se mantienen. Puedes copiar el resultado; si el navegador no permite el portapapeles en la red local, el campo de salida permite seleccionarlo y copiarlo manualmente.
+
+Cambiar el texto o una selección descarta el resultado anterior para evitar copiar una versión desactualizada. Cambiar de escena reinicia texto, selecciones y resultado. No se guarda el estado del procesador.
+
+Las pruebas se pueden ejecutar con npm test, o por separado con npm run test:api y npm run test:web.
