@@ -8,13 +8,14 @@ import type { DetectedPlaceholder, TemplateSelection } from '../../lib/processor
 
 type Props = {
   placeholder: DetectedPlaceholder;
+  promptNumber?: number;
   type?: PlaceholderType;
   selection?: TemplateSelection;
   onApply: (selection: TemplateSelection | null) => void;
   onCancel: () => void;
 };
 
-export function FragmentPicker({ placeholder, type, selection, onApply, onCancel }: Props) {
+export function FragmentPicker({ placeholder, promptNumber, type, selection, onApply, onCancel }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [fragments, setFragments] = useState<PromptFragment[]>([]);
   const [query, setQuery] = useState('');
@@ -44,7 +45,7 @@ export function FragmentPicker({ placeholder, type, selection, onApply, onCancel
 
   return <dialog className="fragment-picker" ref={dialog} aria-labelledby="picker-title" aria-describedby="picker-description" onCancel={event => { event.preventDefault(); onCancel(); }}>
     <div className="picker-content">
-      <div className="picker-heading"><div><p className="eyebrow">ELEGIR FRAGMENTO</p><h2 id="picker-title">{placeholder.name}</h2></div><button type="button" className="button secondary small" aria-label="Cerrar selector de fragmentos" onClick={onCancel}>✕</button></div>
+      <div className="picker-heading"><div><p className="eyebrow">ELEGIR FRAGMENTO{promptNumber && <> · PROMPT {promptNumber}</>}</p><h2 id="picker-title">{placeholder.name}</h2></div><button type="button" className="button secondary small" aria-label="Cerrar selector de fragmentos" onClick={onCancel}>✕</button></div>
       <p id="picker-description" className="muted">Elige un fragmento de este tipo para sustituir <code>{`{{${placeholder.name}}}`}</code>.</p>
       <label htmlFor="fragment-search">Buscar fragmentos de este tipo</label>
       <input autoFocus id="fragment-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por nombre…" disabled={!type} autoComplete="off" />

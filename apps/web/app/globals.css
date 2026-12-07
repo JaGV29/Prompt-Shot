@@ -217,3 +217,10 @@ main.scenes-main { max-width: 1600px; }
   .scene-placeholder-list li { min-width: 0; max-width: 100%; }
 }
 @media (max-width: 640px) { .scenes-layout { margin-top: 26px; gap: 18px; } }
+
+.processor-placeholder-groups { display: grid; gap: 14px; min-width: 0; }
+.processor-placeholder-groups > .processor-panel-heading { background: #181920; border: 1px solid #2b2c37; border-radius: 14px; }
+.processor-placeholder-groups > .processor-instructions { margin: 0; }
+.prompt-group-heading { padding: 18px 16px 16px; border-bottom: 1px solid #2b2c37; margin-bottom: 16px; }
+.prompt-group-heading h3 { font-size: 14px; margin: 0; display: flex; align-items: center; gap: 8px; }
+.prompt-group-heading p { font-size: 10px; color: #9c94ae; margin: 8px 0 0; }

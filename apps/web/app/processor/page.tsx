@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { request } from '../../lib/api';
 import type { PlaceholderType, Scene } from '../../lib/api';
-import { detectPlaceholders, isPlaceholderResolved, placeholderKey, processTemplate, retainSelections, searchKey } from '../../lib/processor';
-import type { DetectedPlaceholder, TemplateSelection } from '../../lib/processor';
+import { detectPromptGroups, isPlaceholderResolved, placeholderKey, processPromptLines, reconcilePromptLines, retainLineSelections, searchKey } from '../../lib/processor';
+import type { DetectedPlaceholder, PromptLine, TemplateSelection } from '../../lib/processor';
 import { FragmentPicker } from './fragment-picker';
 
 export default function ProcessorPage() {
@@ -15,10 +15,11 @@ export default function ProcessorPage() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [scene, setScene] = useState<Scene | null>(null);
-  const [template, setTemplate] = useState('');
-  const [selections, setSelections] = useState<Map<string, TemplateSelection>>(new Map());
+  const [lines, setLines] = useState<PromptLine[]>([]);
+  const template = lines.map(line => line.text + line.ending).join('');
+  const [selections, setSelections] = useState<Map<string, Map<string, TemplateSelection>>>(new Map());
   const [output, setOutput] = useState<string | null>(null);
-  const [active, setActive] = useState<DetectedPlaceholder | null>(null);
+  const [active, setActive] = useState<{ lineId: string; placeholder: DetectedPlaceholder; promptNumber: number } | null>(null);
   const [notice, setNotice] = useState('');
   const opener = useRef<HTMLButtonElement | null>(null);
 
@@ -41,19 +42,21 @@ export default function ProcessorPage() {
     return () => controller.abort();
   }, []);
 
-  const placeholders = detectPlaceholders(template);
+  const groups = detectPromptGroups(lines);
+  const placeholderCount = groups.reduce((total, group) => total + group.placeholders.length, 0);
   const visibleScenes = scenes.filter(item => searchKey(item.name).includes(searchKey(query)));
   const typesByKey = new Map(types.map(type => [placeholderKey(type.name), type]));
-  const missingCount = placeholders.filter(placeholder => !isPlaceholderResolved(placeholder, selections.get(placeholder.key))).length;
+  const missingCount = groups.reduce((total, group) => total + group.placeholders.filter(placeholder => !isPlaceholderResolved(placeholder, selections.get(group.lineId)?.get(placeholder.key))).length, 0);
 
   function selectScene(selected: Scene) {
-    setScene(selected); setTemplate(selected.prompt); setSelections(new Map());
+    setScene(selected); setLines(reconcilePromptLines([], selected.prompt)); setSelections(new Map());
     setOutput(null); setNotice(''); setActive(null);
   }
 
   function changeTemplate(value: string) {
-    setTemplate(value);
-    setSelections(previous => retainSelections(value, previous));
+    const next = reconcilePromptLines(lines, value);
+    setLines(next);
+    setSelections(previous => retainLineSelections(next, previous));
     setOutput(null); setNotice('');
   }
 
@@ -66,8 +69,11 @@ export default function ProcessorPage() {
     if (!active) return;
     setSelections(previous => {
       const next = new Map(previous);
-      if (selection) next.set(active.key, selection);
-      else next.delete(active.key);
+      const choices = new Map(next.get(active.lineId));
+      if (selection) choices.set(active.placeholder.key, selection);
+      else choices.delete(active.placeholder.key);
+      if (choices.size) next.set(active.lineId, choices);
+      else next.delete(active.lineId);
       return next;
     });
     setOutput(null); setNotice('');
@@ -108,9 +114,9 @@ export default function ProcessorPage() {
           <p className="selected-scene">{scene ? scene.name : 'Selecciona una escena para empezar'}</p>
           <label className="sr-only" htmlFor="scene-template">Texto de la plantilla</label>
           <textarea id="scene-template" rows={10} value={template} onChange={event => changeTemplate(event.target.value)} disabled={!scene} placeholder="El prompt de tu escena aparecerá aquí." spellCheck={false} aria-describedby="template-help" />
-          <p className="field-help" id="template-help">Edición temporal: no cambia la escena guardada. Usa <code>{'{{character}}'}</code> para el contenido o <code>{'{{character::name}}'}</code> para el nombre del personaje.</p>
-          <div className="process-actions"><button type="button" className="button primary" disabled={!scene || !template.trim()} onClick={() => { setOutput(processTemplate(template, selections)); setNotice('Plantilla procesada.'); }}>Procesar plantilla <span aria-hidden="true">→</span></button>
-            {scene && <span className="processing-note">{missingCount ? `${missingCount} ${missingCount === 1 ? 'tipo sin contenido' : 'tipos sin contenido'} → EMPTY` : placeholders.length ? 'Todos los tipos tienen contenido' : 'Sin etiquetas: se conservará el texto'}</span>}
+          <p className="field-help" id="template-help">Edición temporal: no cambia la escena guardada. Usa <code>{'{{character}}'}</code> para el contenido o <code>{'{{character::name}}'}</code> para el nombre del personaje. Cada salto de línea inicia un prompt con selecciones independientes.</p>
+          <div className="process-actions"><button type="button" className="button primary" disabled={!scene || !template.trim()} onClick={() => { setOutput(processPromptLines(lines, selections)); setNotice('Plantilla procesada.'); }}>Procesar plantilla <span aria-hidden="true">→</span></button>
+            {scene && <span className="processing-note">{missingCount ? `${missingCount} ${missingCount === 1 ? 'selección pendiente' : 'selecciones pendientes'} → EMPTY` : placeholderCount ? 'Todas las selecciones están completas' : 'Sin etiquetas: se conservará el texto'}</span>}
           </div>
           <div className="output-heading"><label htmlFor="processed-prompt">Prompt procesado</label><button type="button" className="button secondary small" disabled={output === null} onClick={() => void copyOutput()}>Copiar</button></div>
           <textarea className="processor-output" id="processed-prompt" value={output ?? ''} readOnly rows={10} placeholder="El resultado aparecerá al procesar la plantilla." spellCheck={false} aria-describedby="output-help" />
@@ -119,23 +125,27 @@ export default function ProcessorPage() {
         </div>
       </section>
 
-      <section className="panel processor-placeholders" aria-labelledby="detected-heading">
-        <div className="processor-panel-heading"><span className="step-number">03</span><h2 id="detected-heading">Tipos placeholder detectados <span className="count">{placeholders.length}</span></h2></div>
-        <p className="processor-instructions">Pulsa un tipo para elegir uno de sus fragmentos.</p>
-        {placeholders.length === 0 ? <p className="processor-empty">{scene ? 'No se han detectado etiquetas en la plantilla.' : 'Aquí aparecerán los tipos de la escena que selecciones.'}</p> :
-          <ul className="placeholder-buttons">{placeholders.map(placeholder => {
-            const selected = selections.get(placeholder.key);
-            const hasContent = isPlaceholderResolved(placeholder, selected);
-            const known = typesByKey.has(placeholder.key);
-            return <li key={placeholder.key}><button type="button" className={hasContent ? 'has-selection' : ''} aria-label={`Seleccionar fragmento para ${placeholder.name}`} onClick={event => { opener.current = event.currentTarget; setActive(placeholder); }}>
-              <span className="placeholder-name"><code>{`{{${placeholder.name}}}`}</code>{placeholder.occurrences > 1 && <span className="occurrences">×{placeholder.occurrences}</span>}</span>
-              <span className="placeholder-selection">{!known ? 'Tipo no registrado · EMPTY' : selected ? selected.name : 'Sin selección · EMPTY'}</span>
-              {placeholder.usesCharacterName && <span className="placeholder-selection">Nombre Personaje: {selected?.characterName?.trim() ? selected.characterName : 'EMPTY'}</span>}
-              {placeholder.usesContent && selected && !selected.content.trim() && <span className="placeholder-selection">Contenido: EMPTY</span>}
-            </button></li>;
-          })}</ul>}
+      <section className="processor-placeholder-groups" aria-labelledby="detected-heading">
+        <div className="processor-panel-heading"><span className="step-number">03</span><h2 id="detected-heading">Tipos placeholder detectados <span className="count">{placeholderCount}</span></h2></div>
+        <p className="processor-instructions">Cada prompt tiene sus propias selecciones. Pulsa un tipo para elegir un fragmento.</p>
+        {groups.length === 0 ? <div className="panel"><p className="processor-empty">{scene ? 'Escribe un prompt para detectar sus etiquetas.' : 'Aquí aparecerán los tipos de cada línea de la escena que selecciones.'}</p></div> :
+          groups.map(group => <section className="panel processor-placeholders" key={group.lineId} aria-labelledby={`prompt-heading-${group.lineId}`}>
+            <div className="prompt-group-heading"><h3 id={`prompt-heading-${group.lineId}`}>Prompt {group.number} <span className="count">{group.placeholders.length}</span></h3><p>Línea {group.sourceLine} de la plantilla</p></div>
+            {group.placeholders.length === 0 ? <p className="processor-empty">Este prompt no contiene etiquetas.</p> :
+              <ul className="placeholder-buttons">{group.placeholders.map(placeholder => {
+                const selected = selections.get(group.lineId)?.get(placeholder.key);
+                const hasContent = isPlaceholderResolved(placeholder, selected);
+                const known = typesByKey.has(placeholder.key);
+                return <li key={placeholder.key}><button type="button" className={hasContent ? 'has-selection' : ''} aria-label={`Seleccionar fragmento para ${placeholder.name} en prompt ${group.number}`} onClick={event => { opener.current = event.currentTarget; setActive({ lineId: group.lineId, placeholder, promptNumber: group.number }); }}>
+                  <span className="placeholder-name"><code>{`{{${placeholder.name}}}`}</code>{placeholder.occurrences > 1 && <span className="occurrences">×{placeholder.occurrences}</span>}</span>
+                  <span className="placeholder-selection">{!known ? 'Tipo no registrado · EMPTY' : selected ? selected.name : 'Sin selección · EMPTY'}</span>
+                  {placeholder.usesCharacterName && <span className="placeholder-selection">Nombre Personaje: {selected?.characterName?.trim() ? selected.characterName : 'EMPTY'}</span>}
+                  {placeholder.usesContent && selected && !selected.content.trim() && <span className="placeholder-selection">Contenido: EMPTY</span>}
+                </button></li>;
+              })}</ul>}
+          </section>)}
       </section>
     </div>
-    {active && <FragmentPicker key={active.key} placeholder={active} type={typesByKey.get(active.key)} selection={selections.get(active.key)} onApply={applySelection} onCancel={closePicker} />}
+    {active && <FragmentPicker key={active.lineId + active.placeholder.key} placeholder={active.placeholder} promptNumber={active.promptNumber} type={typesByKey.get(active.placeholder.key)} selection={selections.get(active.lineId)?.get(active.placeholder.key)} onApply={applySelection} onCancel={closePicker} />}
   </>;
 }

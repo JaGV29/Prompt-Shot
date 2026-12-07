@@ -51,7 +51,7 @@ La aplicación es para una red local de confianza y todavía no incluye autentic
 
 ## Procesador de prompts
 
-Abre /processor desde el menú. La primera columna busca escenas por nombre; al elegir una, su prompt se copia al editor temporal de la segunda columna. Editar aquí nunca modifica la escena guardada. La tercera columna detecta etiquetas completas como {{style}} o {{character}} en tiempo real. Las etiquetas repetidas comparten una selección y se muestran con su número de apariciones; los nombres se comparan sin distinguir mayúsculas y recortando espacios exteriores.
+Abre /processor desde el menú. La primera columna busca escenas por nombre; al elegir una, su prompt se copia al editor temporal de la segunda columna. Editar aquí nunca modifica la escena guardada. La tercera columna detecta etiquetas completas como {{style}} o {{character}} en tiempo real. Las etiquetas repetidas dentro de una misma línea comparten una selección y se muestran con su número de apariciones; los nombres se comparan sin distinguir mayúsculas y recortando espacios exteriores.
 
 Al pulsar un tipo se abre un modal con buscador de fragmentos de ese tipo. Los resultados muestran solo nombres; selecciona uno para ver su contenido. Puedes ajustar temporalmente ese contenido, aplicar la selección, dejarla vacía o cancelar sin cambios. El texto guardado del fragmento no se modifica.
 
@@ -64,3 +64,9 @@ Las pruebas se pueden ejecutar con npm test, o por separado con npm run test:api
 ## Nombre de personaje
 
 Los fragmentos cuyo tipo se llama character (sin distinguir mayúsculas) pueden guardar el campo opcional Nombre Personaje, independiente del nombre del fragmento. Acepta hasta 120 caracteres y se puede editar o borrar. La API lo recibe como characterName y lo devuelve como texto o null. Los fragmentos existentes reciben null mediante una migración sin modificar su contenido. Al mover un fragmento a otro tipo, el formulario limpia este campo; la API rechaza nombres de personaje no vacíos en tipos distintos de character. En el procesador, {{character}} inserta el contenido del fragmento y {{character::name}} inserta su Nombre Personaje. Ambas etiquetas comparten la misma selección de character, incluso si solo aparece {{character::name}}. Si no hay selección o el dato solicitado está vacío, se inserta EMPTY; el nombre del fragmento no se utiliza como sustituto del nombre del personaje.
+
+## Prompts por línea
+
+Cada línea no vacía de la plantilla tiene un contenedor independiente de tipos detectados (Prompt 1, Prompt 2, etc.). El mismo tipo puede usar fragmentos distintos en cada prompt. Dentro de una línea, character y character::name usan la misma selección. No se heredan selecciones de otras líneas y los valores faltantes se convierten en EMPTY.
+
+Se conservan los saltos de línea, los espacios y las líneas vacías en el resultado. Las líneas vacías no generan contenedores. Los fragmentos con saltos de línea se insertan literalmente, sin crear grupos adicionales ni volver a procesar su contenido. La edición sigue siendo temporal.
