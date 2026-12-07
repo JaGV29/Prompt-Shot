@@ -53,6 +53,7 @@ test('scenes: database upgrade, free text, validation, CRUD and persistence', as
       assert.deepEqual(await request('/scenes'), { status: 200, body: [] });
       assert.deepEqual((await request('/placeholder-types')).body, [{ id: typeId, name: 'character' }]);
       assert.equal((await request('/prompt-fragments')).body[0].id, fragmentId);
+      assert.equal((await request('/prompt-fragments')).body[0].characterName, null);
     });
 
     await t.test('requires a text name and a nonblank text prompt', async () => {

@@ -1,5 +1,5 @@
 export type PlaceholderType = { id: string; name: string };
-export type PromptFragment = { id: string; typeId: string; name: string; content: string };
+export type PromptFragment = { id: string; typeId: string; name: string; content: string; characterName: string | null };
 
 export type Scene = { id: string; name: string; prompt: string };
 

@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { PlaceholderType } from '../placeholder-types/placeholder-type.entity.js';
@@ -19,20 +19,20 @@ export class PromptFragmentsService {
   }
 
   async create(body: PromptFragmentDto) {
-    await this.requireType(body.typeId);
+    const characterName = await this.characterNameFor(body);
     return this.withConstraints(async () => {
-      const fragment = await this.fragments.save(this.fragments.create({ ...body, nameKey: body.name.toLowerCase() }));
-      return { id: fragment.id, typeId: fragment.typeId, name: fragment.name, content: fragment.content };
+      const fragment = await this.fragments.save(this.fragments.create({ ...body, characterName, nameKey: body.name.toLowerCase() }));
+      return { id: fragment.id, typeId: fragment.typeId, name: fragment.name, content: fragment.content, characterName: fragment.characterName };
     });
   }
 
   async update(id: string, body: PromptFragmentDto) {
     if (!await this.fragments.existsBy({ id })) throw new NotFoundException('El fragmento ya no existe.');
-    await this.requireType(body.typeId);
+    const characterName = await this.characterNameFor(body);
     return this.withConstraints(async () => {
-      const result = await this.fragments.update(id, { ...body, nameKey: body.name.toLowerCase() });
+      const result = await this.fragments.update(id, { ...body, characterName, nameKey: body.name.toLowerCase() });
       if (!result.affected) throw new NotFoundException('El fragmento ya no existe.');
-      return { id, typeId: body.typeId, name: body.name, content: body.content };
+      return { id, typeId: body.typeId, name: body.name, content: body.content, characterName };
     });
   }
 
@@ -42,7 +42,18 @@ export class PromptFragmentsService {
   }
 
   private async requireType(id: string) {
-    if (!await this.types.existsBy({ id })) throw new NotFoundException('El tipo seleccionado ya no existe. Selecciona otro tipo.');
+    const type = await this.types.findOneBy({ id });
+    if (!type) throw new NotFoundException('El tipo seleccionado ya no existe. Selecciona otro tipo.');
+    return type;
+  }
+
+  private async characterNameFor(body: PromptFragmentDto) {
+    const type = await this.requireType(body.typeId);
+    const characterName = body.characterName ?? null;
+    if (characterName && type.name.trim().normalize('NFC').toLowerCase() !== 'character') {
+      throw new BadRequestException('Nombre Personaje solo está disponible para fragmentos de tipo character.');
+    }
+    return characterName;
   }
 
   private async withConstraints<T>(operation: () => Promise<T>): Promise<T> {

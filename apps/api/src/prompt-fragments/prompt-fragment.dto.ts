@@ -11,6 +11,12 @@ export class PromptFragmentDto {
   @MaxLength(120, { message: 'El nombre no puede superar los 120 caracteres.' })
   name!: string;
 
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().normalize('NFC') || null : value)
+  @IsOptional()
+  @IsString({ message: 'El nombre del personaje debe ser un texto.' })
+  @MaxLength(120, { message: 'El nombre del personaje no puede superar los 120 caracteres.' })
+  characterName?: string | null;
+
   @IsString({ message: 'El contenido del prompt debe ser un texto.' })
   @Matches(/\S/, { message: 'Escribe el contenido del prompt.' })
   @MaxLength(20000, { message: 'El contenido no puede superar los 20.000 caracteres.' })

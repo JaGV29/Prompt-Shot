@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detectPlaceholders, placeholderKey, processTemplate, retainSelections, searchKey } from '../lib/processor.ts';
+import { detectPlaceholders, isPlaceholderResolved, placeholderKey, processTemplate, retainSelections, searchKey } from '../lib/processor.ts';
 
 const choice = content => ({ id: 'fragment-1', name: 'Zelda', content });
 
 test('detects each placeholder once, in order, with the number of occurrences', () => {
   assert.deepEqual(detectPlaceholders('{{style}}, {{ character }}, {{STYLE}}, {{expression}}, {{character}}'), [
-    { key: 'style', name: 'style', occurrences: 2 },
-    { key: 'character', name: 'character', occurrences: 2 },
-    { key: 'expression', name: 'expression', occurrences: 1 },
+    { key: 'style', name: 'style', occurrences: 2, usesContent: true, usesCharacterName: false },
+    { key: 'character', name: 'character', occurrences: 2, usesContent: true, usesCharacterName: false },
+    { key: 'expression', name: 'expression', occurrences: 1, usesContent: true, usesCharacterName: false },
   ]);
 });
 
@@ -61,4 +61,54 @@ test('searches names without case or accent sensitivity', () => {
   assert.ok(searchKey('Escena del océano').includes(searchKey('OCÉANO')));
   assert.ok(searchKey('ZÉLDA').includes(searchKey('zelda')));
   assert.equal(searchKey('  SUMIA  '), 'sumia');
+});
+
+
+test('detects character::name as the character type, even without a content tag', () => {
+  assert.deepEqual(detectPlaceholders('{{character::name}}'), [
+    { key: 'character', name: 'character', occurrences: 1, usesContent: false, usesCharacterName: true },
+  ]);
+  assert.deepEqual(detectPlaceholders('{{ character :: name }}, {{CHARACTER}}, {{character::NAME}}'), [
+    { key: 'character', name: 'character', occurrences: 3, usesContent: true, usesCharacterName: true },
+  ]);
+});
+
+test('uses the character name and content of the same selected fragment independently', () => {
+  const selections = new Map([['character', { id: 'zelda', name: 'Zelda in the forest', content: 'zelda, blonde hair, blue eyes', characterName: 'Princess Zelda' }]]);
+  assert.equal(processTemplate('{{character::name}}: {{character}}. {{CHARACTER::NAME}}', selections), 'Princess Zelda: zelda, blonde hair, blue eyes. Princess Zelda');
+});
+
+test('uses EMPTY for missing character names without falling back to fragment name or prompt content', () => {
+  for (const characterName of [undefined, null, '', '  \n\t']) {
+    const selections = new Map([['character', { ...choice('prompt content'), characterName }]]);
+    assert.equal(processTemplate('{{character::name}} / {{character}}', selections), 'EMPTY / prompt content');
+  }
+  assert.equal(processTemplate('{{character::name}}', new Map()), 'EMPTY');
+});
+
+test('can use a character name even when the temporary prompt content has been cleared', () => {
+  const selection = { ...choice(''), characterName: 'Sumia' };
+  const nameOnly = detectPlaceholders('{{character::name}}')[0];
+  const both = detectPlaceholders('{{character::name}} {{character}}')[0];
+  assert.equal(isPlaceholderResolved(nameOnly, selection), true);
+  assert.equal(isPlaceholderResolved(both, selection), false);
+  assert.equal(isPlaceholderResolved(nameOnly, { ...selection, characterName: null }), false);
+  assert.equal(processTemplate('{{character::name}} / {{character}}', new Map([['character', selection]])), 'Sumia / EMPTY');
+});
+
+test('keeps the same selection when editing a content tag into a character name tag', () => {
+  const selections = new Map([['character', { ...choice('zelda prompt'), characterName: 'Zelda' }]]);
+  const retained = retainSelections('{{character::name}}', selections);
+  assert.equal(retained.get('character').characterName, 'Zelda');
+  assert.equal(processTemplate('{{character::name}}', retained), 'Zelda');
+});
+
+test('preserves literal characters in character names and does not expand names recursively', () => {
+  const characterName = '$& $1 {{style}}';
+  assert.equal(processTemplate('{{character::name}}', new Map([['character', { ...choice('prompt'), characterName }]])), characterName);
+});
+
+test('does not interpret unrelated type modifiers as character names', () => {
+  const selections = new Map([['style', choice('masterpiece')], ['character', { ...choice('prompt'), characterName: 'Zelda' }]]);
+  assert.equal(processTemplate('{{style::name}}, {{character::unknown}}, {{character}}', selections), 'EMPTY, EMPTY, prompt');
 });

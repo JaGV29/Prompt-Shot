@@ -60,3 +60,7 @@ Procesar plantilla sustituye cada etiqueta por el contenido seleccionado, o por 
 Cambiar el texto o una selección descarta el resultado anterior para evitar copiar una versión desactualizada. Cambiar de escena reinicia texto, selecciones y resultado. No se guarda el estado del procesador.
 
 Las pruebas se pueden ejecutar con npm test, o por separado con npm run test:api y npm run test:web.
+
+## Nombre de personaje
+
+Los fragmentos cuyo tipo se llama character (sin distinguir mayúsculas) pueden guardar el campo opcional Nombre Personaje, independiente del nombre del fragmento. Acepta hasta 120 caracteres y se puede editar o borrar. La API lo recibe como characterName y lo devuelve como texto o null. Los fragmentos existentes reciben null mediante una migración sin modificar su contenido. Al mover un fragmento a otro tipo, el formulario limpia este campo; la API rechaza nombres de personaje no vacíos en tipos distintos de character. En el procesador, {{character}} inserta el contenido del fragmento y {{character::name}} inserta su Nombre Personaje. Ambas etiquetas comparten la misma selección de character, incluso si solo aparece {{character::name}}. Si no hay selección o el dato solicitado está vacío, se inserta EMPTY; el nombre del fragmento no se utiliza como sustituto del nombre del personaje.

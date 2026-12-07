@@ -9,6 +9,7 @@ import { PromptFragmentsModule } from './prompt-fragments/prompt-fragments.modul
 import { CreatePromptFragments1796500001000 } from './migrations/1796500001000-create-prompt-fragments.js';
 import { ScenesModule } from './scenes/scenes.module.js';
 import { CreateScenes1796500002000 } from './migrations/1796500002000-create-scenes.js';
+import { AddCharacterName1796500003000 } from './migrations/1796500003000-add-character-name.js';
 import { HealthController } from './health.controller.js';
 @Module({
   imports: [
@@ -23,7 +24,7 @@ import { HealthController } from './health.controller.js';
           database,
           autoLoadEntities: true,
           synchronize: false,
-          migrations: [CreatePlaceholderTypes1796500000000, CreatePromptFragments1796500001000, CreateScenes1796500002000],
+          migrations: [CreatePlaceholderTypes1796500000000, CreatePromptFragments1796500001000, CreateScenes1796500002000, AddCharacterName1796500003000],
           migrationsRun: true,
           prepareDatabase: (db: { pragma: (query: string) => unknown }) => {
             db.pragma('journal_mode = WAL');

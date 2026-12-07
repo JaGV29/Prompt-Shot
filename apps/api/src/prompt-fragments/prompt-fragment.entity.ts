@@ -20,6 +20,9 @@ export class PromptFragment {
   @Column({ type: 'varchar', select: false })
   nameKey!: string;
 
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  characterName!: string | null;
+
   @Column({ type: 'text' })
   content!: string;
 }

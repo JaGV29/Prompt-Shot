@@ -7,7 +7,8 @@ import { request } from '../../lib/api';
 import type { PlaceholderType, PromptFragment } from '../../lib/api';
 
 const endpoint = '/api/prompt-fragments';
-const blank = { typeId: '', name: '', content: '' };
+const blank = { typeId: '', name: '', content: '', characterName: '' };
+const isCharacterType = (type?: PlaceholderType) => type?.name.trim().normalize('NFC').toLowerCase() === 'character';
 const sorted = (fragments: PromptFragment[]) => [...fragments].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 
 export default function FragmentsPage() {
@@ -55,7 +56,7 @@ export default function FragmentsPage() {
 
   function edit(fragment: PromptFragment) {
     setEditingId(fragment.id);
-    setFields({ typeId: fragment.typeId, name: fragment.name, content: fragment.content });
+    setFields({ typeId: fragment.typeId, name: fragment.name, content: fragment.content, characterName: fragment.characterName ?? '' });
     setFormError(''); setNotice('');
     nameInput.current?.focus();
   }
@@ -71,13 +72,13 @@ export default function FragmentsPage() {
     setBusy(true); setFormError(''); setNotice('');
     try {
       const saved = await request<PromptFragment>(editingId ? `${endpoint}/${editingId}` : endpoint, {
-        method: editingId ? 'PUT' : 'POST', body: JSON.stringify(fields),
+        method: editingId ? 'PUT' : 'POST', body: JSON.stringify({ ...fields, characterName: isCharacter ? fields.characterName : null }),
       });
       setFragments(previous => sorted(editingId ? previous.map(fragment => fragment.id === saved.id ? saved : fragment) : [...previous, saved]));
       if (filterType) setFilterType(saved.typeId);
       setNotice(`Fragmento «${saved.name}» ${editingId ? 'actualizado' : 'creado'}.`);
       setEditingId(null);
-      setFields({ typeId: saved.typeId, name: '', content: '' });
+      setFields({ ...blank, typeId: saved.typeId });
       heading.current?.focus();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'No se pudo guardar el fragmento.');
@@ -98,6 +99,7 @@ export default function FragmentsPage() {
     } finally { setBusy(false); }
   }
 
+  const isCharacter = isCharacterType(types.find(type => type.id === fields.typeId));
   const visible = fragments.filter(fragment => !filterType || fragment.typeId === filterType);
   const disabled = busy || loading || !!loadError || types.length === 0;
 
@@ -113,13 +115,16 @@ export default function FragmentsPage() {
         {!loading && !loadError && types.length === 0 && <p className="inline-info">Primero necesitas un tipo de placeholder. <Link href="/">Crear mi primer tipo →</Link></p>}
         <form className="fragment-form" onSubmit={save} aria-describedby={formError ? 'fragment-form-error' : undefined}>
           <div className="form-field"><label htmlFor="fragment-type">Tipo de placeholder</label>
-            <select id="fragment-type" value={fields.typeId} required disabled={disabled} onChange={event => setFields(previous => ({ ...previous, typeId: event.target.value }))}>
+            <select id="fragment-type" value={fields.typeId} required disabled={disabled} onChange={event => { const typeId = event.target.value; setFields(previous => ({ ...previous, typeId, characterName: isCharacterType(types.find(type => type.id === typeId)) ? previous.characterName : '' })); }}>
               <option value="">Selecciona un tipo</option>{types.map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
             </select>
           </div>
           <div className="form-field"><label htmlFor="fragment-name">Nombre del fragmento</label>
             <input ref={nameInput} id="fragment-name" value={fields.name} required maxLength={120} disabled={disabled} placeholder="Ej. Zelda, Sumia, Calidad alta…" autoComplete="off" onChange={event => setFields(previous => ({ ...previous, name: event.target.value }))} />
           </div>
+          {isCharacter && <div className="form-field"><label htmlFor="fragment-character-name">Nombre Personaje <span className="muted">(opcional)</span></label>
+            <input id="fragment-character-name" value={fields.characterName} maxLength={120} disabled={disabled} placeholder="Ej. Zelda, Sumia…" autoComplete="off" onChange={event => setFields(previous => ({ ...previous, characterName: event.target.value }))} />
+          </div>}
           <div className="form-field"><label htmlFor="fragment-content">Contenido del prompt</label>
             <textarea id="fragment-content" value={fields.content} required maxLength={20000} rows={7} disabled={disabled} placeholder="zelda,the legend of zelda: tears of the kingdom" aria-describedby="content-help" spellCheck={false} onChange={event => setFields(previous => ({ ...previous, content: event.target.value }))} />
             <p className="field-help" id="content-help">Se conservarán las comas, los saltos de línea y la sintaxis del prompt. Hasta 20.000 caracteres.</p>
@@ -145,6 +150,7 @@ export default function FragmentsPage() {
           </div> :
           <ul className="fragment-list">{visible.map(fragment => <li className={editingId === fragment.id ? 'is-editing' : ''} key={fragment.id}>
             <div className="fragment-card-heading"><h3>{fragment.name}</h3><span className="type-badge">{types.find(type => type.id === fragment.typeId)?.name ?? 'Tipo no disponible'}</span></div>
+            {fragment.characterName && <p className="muted">Personaje: {fragment.characterName}</p>}
             <pre className="prompt-content">{fragment.content}</pre>
             <div className="fragment-actions"><button className="button secondary small" aria-label={`Editar fragmento ${fragment.name}`} disabled={busy} onClick={() => edit(fragment)}>Editar</button>
               <button className="button danger-text small" aria-label={`Eliminar fragmento ${fragment.name}`} disabled={busy} onClick={() => { setDeleting(fragment); setDeleteError(''); }}>Eliminar</button></div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { request } from '../../lib/api';
 import type { Scene } from '../../lib/api';
+import { ScenePlaceholders } from './scene-placeholders';
 
 const endpoint = '/api/scenes';
 const blank = { name: '', prompt: '' };
@@ -95,6 +96,8 @@ export default function ScenesPage() {
     <header className="page-header"><p className="eyebrow">EL PUNTO DE PARTIDA</p><h1>Escenas</h1>
       <p>Guarda el prompt general de cada escena y las etiquetas que usarás después.</p>
     </header>
+    <div className="scenes-layout">
+    <div className="scene-main-column">
     <div className="workspace scenes-workspace">
       <section className="panel create-panel" aria-labelledby="scene-form-heading">
         <div className="section-icon" aria-hidden="true">{editingId ? '✎' : '＋'}</div>
@@ -133,6 +136,10 @@ export default function ScenesPage() {
       </section>
     </div>
     <div className="feedback"><p className="success" role="status" aria-atomic="true">{notice}</p></div>
+
+    </div>
+    <ScenePlaceholders />
+    </div>
 
     <dialog ref={dialog} onClose={() => heading.current?.focus()} aria-labelledby="delete-scene-title" aria-describedby="delete-scene-description" onCancel={event => { if (busy) event.preventDefault(); else setDeleting(null); }}>
       <div className="dialog-content"><span className="delete-symbol" aria-hidden="true">×</span><h2 id="delete-scene-title">¿Eliminar esta escena?</h2>

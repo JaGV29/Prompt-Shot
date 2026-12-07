@@ -69,10 +69,11 @@ test('prompt fragments: existing database upgrade, relationships, validation and
       const result = await request('/prompt-fragments', 'POST', { typeId: characterId, name: ' Zelda ', content: exactContent });
       assert.equal(result.status, 201);
       zelda = result.body;
-      assert.deepEqual(Object.keys(zelda).sort(), ['content', 'id', 'name', 'typeId']);
+      assert.deepEqual(Object.keys(zelda).sort(), ['characterName', 'content', 'id', 'name', 'typeId']);
       assert.equal(zelda.name, 'Zelda');
       assert.equal(zelda.typeId, characterId);
       assert.equal(zelda.content, exactContent);
+      assert.equal(zelda.characterName, null);
       const second = await request('/prompt-fragments', 'POST', { typeId: characterId, name: 'Sumia', content: 'IDSMT, short hair, blonde hair, blue eyes' });
       assert.equal(second.status, 201); sumia = second.body;
       const third = await request('/prompt-fragments', 'POST', { typeId: styleId, name: 'Calidad alta', content: 'masterpiece,best quality,amazing quality,absurdres' });
@@ -98,11 +99,44 @@ test('prompt fragments: existing database upgrade, relationships, validation and
 
     await t.test('edits the name and content and can move to another type', async () => {
       const update = { typeId: styleId, name: 'Sumia artwork', content: 'IDSMT, short hair, blonde hair, blue eyes, watercolor' };
-      assert.deepEqual(await request('/prompt-fragments/' + sumia.id, 'PUT', update), { status: 200, body: { id: sumia.id, ...update } });
-      sumia = { id: sumia.id, ...update };
+      assert.deepEqual(await request('/prompt-fragments/' + sumia.id, 'PUT', update), { status: 200, body: { id: sumia.id, ...update, characterName: null } });
+      sumia = { id: sumia.id, ...update, characterName: null };
       assert.deepEqual((await request('/prompt-fragments?typeId=' + characterId)).body, [zelda]);
       assert.equal((await request('/prompt-fragments/' + sumia.id, 'PUT', { ...update, typeId: missingId })).status, 404);
       assert.deepEqual((await request('/prompt-fragments?typeId=' + styleId)).body, [quality, sumia]);
+    });
+
+    await t.test('stores an optional character name only for character fragments', async () => {
+      const body = { typeId: characterId, name: zelda.name, content: zelda.content };
+      for (const characterName of [123, [], {}, 'x'.repeat(121)]) {
+        assert.equal((await request('/prompt-fragments/' + zelda.id, 'PUT', { ...body, characterName })).status, 400);
+      }
+      assert.equal((await request('/prompt-fragments', 'POST', { typeId: styleId, name: 'Not a character', content: 'style', characterName: 'Zelda' })).status, 400);
+      const created = await request('/prompt-fragments', 'POST', { typeId: characterId, name: 'Character name test', content: 'test', characterName: '  Sumia  ' });
+      assert.equal(created.status, 201);
+      assert.equal(created.body.characterName, 'Sumia');
+      await request('/prompt-fragments/' + created.body.id, 'DELETE');
+      await request('/placeholder-types/' + characterId, 'PATCH', { name: 'CHARACTER' });
+      const updated = await request('/prompt-fragments/' + zelda.id, 'PUT', { ...body, characterName: '  Princess Zelda  ' });
+      assert.equal(updated.status, 200);
+      assert.equal(updated.body.characterName, 'Princess Zelda');
+      zelda = updated.body;
+      await app.close(); await start();
+      assert.deepEqual((await request('/prompt-fragments?typeId=' + characterId)).body, [zelda]);
+      assert.equal((await request('/prompt-fragments/' + zelda.id, 'PUT', { ...body, typeId: styleId, characterName: 'Zelda' })).status, 400);
+      const moved = await request('/prompt-fragments/' + zelda.id, 'PUT', { ...body, typeId: styleId, characterName: null });
+      assert.equal(moved.status, 200);
+      assert.equal(moved.body.characterName, null);
+      const restored = await request('/prompt-fragments/' + zelda.id, 'PUT', { ...body, characterName: 'Zelda' });
+      assert.equal(restored.status, 200);
+      for (const empty of ['', '   ', null]) {
+        const cleared = await request('/prompt-fragments/' + zelda.id, 'PUT', { ...body, characterName: empty });
+        assert.equal(cleared.status, 200);
+        assert.equal(cleared.body.characterName, null);
+      }
+      const omitted = await request('/prompt-fragments/' + zelda.id, 'PUT', body);
+      assert.equal(omitted.status, 200);
+      zelda = omitted.body;
     });
 
     await t.test('renaming a type preserves fragment associations', async () => {

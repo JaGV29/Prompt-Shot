@@ -18,6 +18,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
       <div className="sidebar-note"><span className="local-dot" aria-hidden="true" />Tu espacio local</div>
     </aside>
-    <main className={pathname === '/processor' ? 'processor-main' : undefined}>{children}<footer>PromptShot <span aria-hidden="true">/</span> Tu biblioteca, a tu manera.</footer></main>
+    <main className={pathname === '/processor' ? 'processor-main' : pathname === '/scenes' ? 'scenes-main' : undefined}>{children}<footer>PromptShot <span aria-hidden="true">/</span> Tu biblioteca, a tu manera.</footer></main>
   </div>;
 }

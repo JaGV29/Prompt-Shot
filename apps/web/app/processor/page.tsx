@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { request } from '../../lib/api';
 import type { PlaceholderType, Scene } from '../../lib/api';
-import { detectPlaceholders, placeholderKey, processTemplate, retainSelections, searchKey } from '../../lib/processor';
+import { detectPlaceholders, isPlaceholderResolved, placeholderKey, processTemplate, retainSelections, searchKey } from '../../lib/processor';
 import type { DetectedPlaceholder, TemplateSelection } from '../../lib/processor';
 import { FragmentPicker } from './fragment-picker';
 
@@ -44,7 +44,7 @@ export default function ProcessorPage() {
   const placeholders = detectPlaceholders(template);
   const visibleScenes = scenes.filter(item => searchKey(item.name).includes(searchKey(query)));
   const typesByKey = new Map(types.map(type => [placeholderKey(type.name), type]));
-  const missingCount = placeholders.filter(placeholder => !selections.get(placeholder.key)?.content.trim()).length;
+  const missingCount = placeholders.filter(placeholder => !isPlaceholderResolved(placeholder, selections.get(placeholder.key))).length;
 
   function selectScene(selected: Scene) {
     setScene(selected); setTemplate(selected.prompt); setSelections(new Map());
@@ -108,13 +108,13 @@ export default function ProcessorPage() {
           <p className="selected-scene">{scene ? scene.name : 'Selecciona una escena para empezar'}</p>
           <label className="sr-only" htmlFor="scene-template">Texto de la plantilla</label>
           <textarea id="scene-template" rows={10} value={template} onChange={event => changeTemplate(event.target.value)} disabled={!scene} placeholder="El prompt de tu escena aparecerá aquí." spellCheck={false} aria-describedby="template-help" />
-          <p className="field-help" id="template-help">Edición temporal: no cambia la escena guardada. Usa etiquetas como <code>{'{{style}}'}</code>.</p>
+          <p className="field-help" id="template-help">Edición temporal: no cambia la escena guardada. Usa <code>{'{{character}}'}</code> para el contenido o <code>{'{{character::name}}'}</code> para el nombre del personaje.</p>
           <div className="process-actions"><button type="button" className="button primary" disabled={!scene || !template.trim()} onClick={() => { setOutput(processTemplate(template, selections)); setNotice('Plantilla procesada.'); }}>Procesar plantilla <span aria-hidden="true">→</span></button>
             {scene && <span className="processing-note">{missingCount ? `${missingCount} ${missingCount === 1 ? 'tipo sin contenido' : 'tipos sin contenido'} → EMPTY` : placeholders.length ? 'Todos los tipos tienen contenido' : 'Sin etiquetas: se conservará el texto'}</span>}
           </div>
           <div className="output-heading"><label htmlFor="processed-prompt">Prompt procesado</label><button type="button" className="button secondary small" disabled={output === null} onClick={() => void copyOutput()}>Copiar</button></div>
           <textarea className="processor-output" id="processed-prompt" value={output ?? ''} readOnly rows={10} placeholder="El resultado aparecerá al procesar la plantilla." spellCheck={false} aria-describedby="output-help" />
-          <p className="field-help" id="output-help">Las etiquetas sin selección o con contenido vacío se sustituyen por EMPTY.</p>
+          <p className="field-help" id="output-help">Las etiquetas sin selección, contenido o nombre de personaje se sustituyen por EMPTY, según el dato que soliciten.</p>
           <p className="processor-notice" role="status" aria-atomic="true">{notice}</p>
         </div>
       </section>
@@ -125,11 +125,13 @@ export default function ProcessorPage() {
         {placeholders.length === 0 ? <p className="processor-empty">{scene ? 'No se han detectado etiquetas en la plantilla.' : 'Aquí aparecerán los tipos de la escena que selecciones.'}</p> :
           <ul className="placeholder-buttons">{placeholders.map(placeholder => {
             const selected = selections.get(placeholder.key);
-            const hasContent = !!selected?.content.trim();
+            const hasContent = isPlaceholderResolved(placeholder, selected);
             const known = typesByKey.has(placeholder.key);
             return <li key={placeholder.key}><button type="button" className={hasContent ? 'has-selection' : ''} aria-label={`Seleccionar fragmento para ${placeholder.name}`} onClick={event => { opener.current = event.currentTarget; setActive(placeholder); }}>
               <span className="placeholder-name"><code>{`{{${placeholder.name}}}`}</code>{placeholder.occurrences > 1 && <span className="occurrences">×{placeholder.occurrences}</span>}</span>
-              <span className="placeholder-selection">{!known ? 'Tipo no registrado · EMPTY' : hasContent ? selected?.name : 'Sin contenido · EMPTY'}</span>
+              <span className="placeholder-selection">{!known ? 'Tipo no registrado · EMPTY' : selected ? selected.name : 'Sin selección · EMPTY'}</span>
+              {placeholder.usesCharacterName && <span className="placeholder-selection">Nombre Personaje: {selected?.characterName?.trim() ? selected.characterName : 'EMPTY'}</span>}
+              {placeholder.usesContent && selected && !selected.content.trim() && <span className="placeholder-selection">Contenido: EMPTY</span>}
             </button></li>;
           })}</ul>}
       </section>
